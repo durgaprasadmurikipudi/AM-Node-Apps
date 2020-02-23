@@ -1,0 +1,185 @@
+Node is a javascript run time to build the applications using javascript on server side.
+
+NodeJS uses an event driven, non-blocking IO model to execute programs.
+And why it is important, In web architecture of any server, its basical flow is listen for a request and respond it with
+the appropriate response.
+
+So with non-blocking IO, it can simulatenously listen to multiple requests, kicks off all async requests in their own environment,
+will send all the responses in event-loop model fashion of Javascript.
+
+As how it makes a difference, consider 4 requests which each take an avg of 5 seconds, if tis a blocking model, you will
+see that it will take total of 20 seconds+ to complete the all 4 requests.
+
+If its a non blocking model, all requests are set off at the same time giving them their environment needed to execute and
+once they come back with response, they are all sent.
+So all the 4 IO processes when the run simutaneously it takes less than 6 secs to complete.
+So this is the advantage of non-blocking IO. Event driven is where node js provides facilities to generate an event whenever
+an async process is complete and its response can be consumed once when the event gets generated.
+So you can do other things, and when an event gets generated you know one or the other task that was previosly set off got
+completed and you can consume its response.
+NodeJS actually provides a much more specific tracking to each async task set off and actually takes a function to execute 
+when the task gets completed. This function gets called with the event that represents the completion and result of the task.
+And you can do anything with that result.
+
+You know there exists module system in the node. Now each file or module has its own scope, and if you want any function or
+variable or object to be available in other file or module, you can export it via statement module.exports.
+
+And when you import this file in any other file, you will get access to whatever variables that are assigned to module.exports
+from the importing file.
+
+ex:
+// utils.js
+const name = 'Andrew'
+
+module.exports = name;
+
+// app.js 
+const firstName = require('./utils);
+
+console.log(firstName);
+
+As you can see the reference of whatever we wish to export is set to module.exports, and when we import it via require,
+the same value gets copied to the whatever variable you are importing into.
+
+Node modules are where are our npm dependencies get installed, you delete it, you cannot use it.
+If you accidentally mess it up or delete it, you can then get the origina node_modules folder by doing simply 'npm install'
+While packagae.json stores all the meta data about the program we are building, it also stores the npm list of dependencies.
+packagae-lock.json in that handles a more secure way of origina dependencies that program used while writing.
+It does so by storing the source of each npm package when it was installed for the first time, a sha#  that uniquely identifies
+ the package. So next time you do a npm install, we can actually download the package from the source and also after downloading
+the package, you can verify its sha# if it was original indeed or not.
+
+There is a package yargs, that beautifully interprets commandline args and gives us a  object where we can track, the commands
+issued like add remove list and view etc. Along with that it can actually interpret the command line args like --title='my first note'
+and store that neatly as well.
+It actually responds to --help with value of app version in package.json if not configured.
+
+You can also configure a specific command and display the help notes of its usage as well,
+for ex: we can configure the add option in yargs like this, add a statement to console-log yargs, and run the app file --help
+yargs.command({
+  command: 'add',
+  describe: 'Add a new note',
+  handler: function () {
+    console.log('add a new note')
+  }
+});
+
+console.log(yargs.argv);
+
+we get the output like this:
+$> node app.js --help
+app.js [command]
+
+Commands:
+  app.js add  Add a new note
+
+Options:
+  --help     Show help                                                 [boolean]
+  --version  Show version number                                       [boolean]
+
+If you use a command, the handler will also be called as shown below and the yargs will also beautifully structure the commands args
+it recieved like below.
+$> node app.js add
+add a new note
+{ _: [ 'add' ], '$0': 'app.js' }
+
+
+You can also configure the options that should come along with commands as well, ex: we can configure that title property 
+should be present along with add command like below. If title property is present but was not set any value while
+giving command then default empty string is set in yargs.
+
+// command to add a note!
+yargs.command({
+  command: 'add',
+  describe: 'Add a new note',
+  builder: {
+    title: {
+      demandOption: true,
+      type: 'string',
+      describe: 'note title'
+    }
+  },
+  handler: function () {
+    console.log('add a new note')
+  }
+});
+
+All the keys in the builder object are the accepted values for that add command.
+
+And also, until you access yargs.argv in some way or put a statement yargs.parse(), the parsing wont take effect.
+
+Also when you build the builder object, the handler function associated with that commadn will be called with the
+value yargs.argv object.
+
+And also, see that proeprties in the given format, for yargs to properly parse: --<property_name>=<value>
+ex: --title='cool'.
+
+Before we move on further a refresher course on arrow functions:
+
+const event = {
+  name: 'andrew mike',
+  printName: function () {
+    console.log(this.name);
+  },
+  printName1() { // shrt hand syntax of function
+    console.log(this.name);
+  },
+  printName2: () => {
+    console.log(this.name);
+  },
+  arrays: ['cool', 'cool1'],
+};
+
+event.__proto__.cool = function () {
+  console.log(this.name);
+};
+
+event.__proto__.cool1 = () => {
+  console.log(this.name);
+};
+
+event.printName();
+event.printName1();
+event.printName2(); 
+event.cool();
+event.cool1();
+
+// answers
+
+andrew mike
+andrew mike
+undefined // becuase arrow has no this binding, like a normal function, arrow function will not be sent the this
+          // of the invoking object. Hence it look ups in the enclosing scope, which is window or global, since
+          // no name property is present it will print undefined. A normal function would be sent a this of
+          // the object it is being invoked of.
+andrew mike
+undefined // same as above explanation baby.
+
+Every normal functions defines its own this, an arrow function was created or introduced to inhibit this - creating their own
+reference to 'this'.
+
+A this in an arrow function inside a function will refer to this of that enclosing function.
+A this an arrow enclosed in object will not refer to anything, but when invoked against the same object or any other object
+will refer to global or window object.
+
+So basically arrow function 'this' refers to enclosing lexical scope.
+
+Debugging in node.
+When you say node inspect filename.js or node inspect-brk filename.js in windows, you can actually debug the nodeapp in browser.
+You can actually go the url provided in the output once we execute the above inspect command, or we can go to chrome://inspect#devices
+and we can see that there is a node app link, when we click it, we will see the filename.js in debug mode.
+
+We can actually play the execution and will not stop if no a debugger statement is present in anywhere of the execution path till
+completion.
+
+We can actually query the values of variables of the file whatever that is focused in the code editor of the browser window.
+You can console.log them in the console window and see the values in live!
+you can also what variables are present as part of the scope and also the values available via closure!
+
+You can actually toggle the console window when sources tab is present by pressing 'esc' key.
+
+
+
+
+
+
