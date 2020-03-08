@@ -58,7 +58,7 @@ yargs.command({
     title: {
       demandOption: true,
       type: 'string',
-      description: 'title of note to be removed'
+      description: 'title of note to be displayed'
     }
   },
   handler: function (argv) {
