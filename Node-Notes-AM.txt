@@ -178,6 +178,12 @@ you can also what variables are present as part of the scope and also the values
 
 You can actually toggle the console window when sources tab is present by pressing 'esc' key.
 
+We use popular npm package 'request' to make http requests.
+
+it takes in as first  parameter, a required key should br url and its value is the url we want to hit. Second param is the callback,
+that gets executed once the request is complete. As per the nodejs convention, the callback recieves error as its first parameter
+and response as its second param. response.body has the value that server has sent to us.
+
 
 
 
