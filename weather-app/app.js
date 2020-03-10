@@ -1,21 +1,35 @@
-const request = require('request');
-const tokens = require('./app-config/apiTokens');
 const geocode = require('./utils/geocode');
+const forecast = require('./utils/forecast');
 
-const getUrl = coordinates => `https://api.darksky.net/forecast/${tokens.darksky_token}/${coordinates}?units=si`;
+const address = process.argv[2];
+console.log(address)
+if(!address || !address.length) {
+  console.log('address is required');
+  return;
+}
 
-request({ url, json:true }, (error, response) => {
+geocode(address, (error, data) => {
   if(error) {
-    console.log('Error while making the request', error);
-    return;
-  };
-
-  const { body: { error } = {} } = response;
-
-  if(error) {
-    console.log('Invalid input request', error);
+    console.log(error);
     return;
   }
 
-  const { body: { daily: { data: [ today ] = [] } = {} } = {} } = response;
+  if(!data.coordinates.length) {
+    console.log('No data');
+    return;
+  }
+
+  forecast(data.coordinates, (error, forecastData) => {
+    if(error) {
+      console.log('error in forecase', error);
+      return;
+    }
+
+    console.log('Forecast Data');
+    console.log(data.place_name);
+    console.log(forecastData.summary, 'Temparature:' + forecastData.temperatureMax )
+  })
 });
+
+
+

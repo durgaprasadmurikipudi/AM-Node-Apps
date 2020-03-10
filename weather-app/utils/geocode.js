@@ -9,20 +9,22 @@ const getUrl = address =>
 const geocode = (address, callback) => {
   request({ url: getUrl(address), json: true }, (error, response) => {
     if (error) {
-      callback(error, null);
+      callback(error, undefined);
       return;
     };
-  
+
     const { body: { features: [result1] = [] } = {} } = response;
   
     if (!result1) {
-      callback(null, 'No results');
+      callback('No results', null);
       return;
     }
   
     const { center = [], place_name } = result1;
     
-    callback(null, { coordinates: center.join(','), place_name } );
+    // We are reversing the coordinates becuase latitutee comes at position 1 and longitude comes at position 0.
+    // But the params for forecast are latitude first and longitude last, so reversing.
+    callback(null, { coordinates: center.reverse().join(','), place_name } );
   });
 };
 
