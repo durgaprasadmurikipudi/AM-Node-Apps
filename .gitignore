@@ -3,4 +3,5 @@ playground/
 notes-app/notes.json
 weather-app/node_modules
 weather-app/app-config/
+web-server/node_modules
 

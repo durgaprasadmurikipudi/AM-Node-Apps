@@ -184,6 +184,107 @@ it takes in as first  parameter, a required key should br url and its value is t
 that gets executed once the request is complete. As per the nodejs convention, the callback recieves error as its first parameter
 and response as its second param. response.body has the value that server has sent to us.
 
+We used so far request npm library to make http calls. You can actually use core npm modules to the same, so lets take a look
+on the low level api provided by node for the same.
+
+Now there are 2 different modules for http and https, request npm module abstracts away this for us, but in node you need to make a call 
+using a specific library. 
+
+//Here we pick https for our example
+const https = require('https');
+
+// Create a request object, from https library methods, by giving url and options.
+// https, request method takes in a url and once the request is triggered it calls a callback provided to it with response object
+// as param.
+const request = https.request('url', response => {
+  let data = '';
+
+  // Now reponse object doesn't contain methods to get a parsed requested resource, isntead it can aid you in collecting it.
+  // Here it follows the popular event emitter method approach of node(more on this later) and whenever an data event occurs,
+  // it will call the callback provided to that event. You attach a callback for the data event in the below fashion.
+  response.on('data', chunk => {
+    // Now the data coming is a stream or more a buffer, call to string method on it to get the string object.
+    // Here a part of chunk or the whole chunk can come, so help yourself to collect the whole data, whenever this callback gets
+    // executed.
+    data = data + chunk.toString();
+  });
+
+  // An end event also gets emitted once the streaming of the requested resource completed, now at this stage, you might have
+  // collected all the data and so you can actually do something meaningful with that data.
+  response.on('end', () => {
+    const body = JSON.parse(data);
+    console.log(body)
+  });
+});
+
+// You can actually assign a callback when an error comes up while requesting the resource.
+request.on('error', error => {
+  console.log(error)
+});
+
+// You can start triggering the request by calling end() method on the created object returned after invoking https.request method
+// with necessary options, until then a network call will not happen, this is like saying request object should now connect to 
+// the configured url and fetch the resource and all the necessary code set up to handle the request has been configured.
+request.end();
+
+WE use express a popular webserver framework based on node to create a webserver.
+
+// import the module
+
+const express = require('express');
+
+const app = express();
+
+// In express, to listen for a particular route, we can actually setup a callback for the same.
+// The things should be setup in a detailed mode, as express is unopininated.
+// when you say app.get('some_path', callback), you are actaully lsitening for any get request on that path, and whenever there is
+// one get request, the associated callback is triggered. Here the callback also is called with request and response params.
+// to check out more about request, checkout hte request param object, to respond with any response, check out the reponse.
+// For example to send a text, send the string by calling res.send with that string
+app.get('/', (req, res) => {
+  res.send('Welcome myan!!');
+});
+
+
+// You can lsiten to various routes 
+app.get('/help', (req, res) => {
+  res.send('Help page!');
+});
+
+// You can also send html directly via that send method
+app.get('/weather', (req, res) => {
+  res.send('<p>A paragraph!</p>');
+});
+
+// Don't event worry on how to send json, just send js object directly and it will be sent as JSON.stringify of that JS object.
+app.get('/about', (req, res) => {
+  res.send({ aboutwhat: 'About page!'});
+});
+
+// Finally to start the server invoke the lsiten wmthod with the port number you want to lsiten on, optionally 
+// you can send a callback that gets executed when the server gets started successfully.
+app.listen(3000, () => {
+  console.log('Server got started!');
+});
+
+const publicPath = path.join(__dirname, '../public');
+
+app.use(express.static(publicPath));
+
+The above 2 lines are saying that, app be using static middleware provided by express, meaning ability to server static html
+files in folder path passed as param
+
+'path' is a library provided by node, import it and utilize its methods to operate on path that are cross platform valid.
+
+__dirname, __filename are both globals provided by node, first one prints out the path of the file currently being executed.
+__filename, provides the above result, including the filename that is being executed.
+
+Now that you set up folder to server, create any html pages, type them out in url and express will serve it.
+
+Not only that, the paths matching that lcoation will not be executed, if they are binded using http verb methods like app.get.
+
+For example, app.get('/') will no longer get executed and instead a default file in root path configured in express.static will
+be served. same with other paths, they are automatically ignored.
 
 
 

@@ -22,7 +22,7 @@ const geocode = (address, callback) => {
   
     const { center = [], place_name } = result1;
     
-    // We are reversing the coordinates becuase latitutee comes at position 1 and longitude comes at position 0.
+    // We are reversing the coordinates becuase latitude comes at position 1 and longitude comes at position 0.
     // But the params for forecast are latitude first and longitude last, so reversing.
     callback(null, { coordinates: center.reverse().join(','), place_name } );
   });
