@@ -295,5 +295,11 @@ so you can mention like /css/ and it will refer to [..]/public/css/
 
 Nodemon actually restarts, whenever js files change, 
 
+Setting up a 404 page is easy, jsut set up app.get('*);
+
+The thing about path matching in express is first that we configured public folder, whenever a path like /what is encountered
+then it will search in /public/what/index.html, since it will not be found, it will search for othar paths,
+where obviously it will not find match, and hence only wildcard * will get matched.
+Also you can set up wildcards like this 'help/*' and render a specific template for 404's occuring in that route.
 
 

@@ -13,7 +13,7 @@ const forecast = (coordinates, callback) => {
     const { body: { error } = {} } = response;
   
     if(error) {
-      callback('Invalid input request', null);
+      callback(error + ', Invalid input request', null);
       return;
     }
   
