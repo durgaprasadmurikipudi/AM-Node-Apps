@@ -17,7 +17,15 @@ hbs.registerPartials(partialsPath);
 app.use(express.static(publicPath));
 
 app.get('/', (req, res) => {
-  res.render('index', { content: 'so whats up buddy!' });
+  res.render('index', { titleCaption: 'Welcome to weather app' });
+});
+
+app.get('/about', (req, res) => {
+  res.render('about', { titleCaption: 'This is just a normal weather app, so whatsup buddy!' });
+});
+
+app.get('/help', (req, res) => {
+  res.render('help', { titleCaption: 'Need help buddy?' });
 });
 
 app.listen(3000, () => {
