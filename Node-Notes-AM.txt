@@ -286,8 +286,14 @@ Not only that, the paths matching that lcoation will not be executed, if they ar
 For example, app.get('/') will no longer get executed and instead a default file in root path configured in express.static will
 be served. same with other paths, they are automatically ignored.
 
+The thing about this app is it ofcourse will serve images and js files, just load them as link href=stylesheet and <script src="">
+While mentioning the paths, you have two options relative path and absolute path.
+Relative path starts from the path folder where the index.html is present, and you have to mention the path of the target relative to this path.
+Absolute path refers to the root folder which is being served, to say the path that is send to param for express.static()
 
+so you can mention like /css/ and it will refer to [..]/public/css/
 
+Nodemon actually restarts, whenever js files change, 
 
 
 

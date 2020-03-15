@@ -1,0 +1,1 @@
+console.log('all resources are loading properly!');
