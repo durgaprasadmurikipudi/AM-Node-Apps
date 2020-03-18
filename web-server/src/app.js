@@ -64,5 +64,5 @@ app.get('*', (req, res) => {
 });
 
 app.listen(3000, () => {
-  console.log('Server got started!');
+  console.log('Server got started at port 3000');
 });
