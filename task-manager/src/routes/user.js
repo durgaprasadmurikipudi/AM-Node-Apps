@@ -34,11 +34,14 @@ userRouter.patch('/users/:id', async (req, res) => {
   }
 
   try {
-    const user = await User.findByIdAndUpdate(req.params.id, req.body, { new: true, runValidators: true });
-
+    const user = await User.findById(req.params.id);
+    
     if(!user) {
       res.status(404).send();
     }
+
+    updates.forEach( updateKey => user[updateKey] = req.body[updateKey]);
+    await user.save();
 
     res.send(user);
   }

@@ -468,7 +468,9 @@ app.patch('/tasks/:id', async (req, res) => {
   }
 
   try {
-    // see see this, seeee this!!!
+    // see see this, seeee this!!! Update is a direct operation o ndatabase and hence valdiations are not run,
+    // we have to explicity force them to run valdiations so that mongoose make arrangements for it.
+    // new options also to specify that updated record should be the returned valeu rather than the old one.
     const task = await Task.findByIdAndUpdate(req.params.id, req.body, { new: true, runValidators: true });
 
     if(!task) {
@@ -481,4 +483,60 @@ app.patch('/tasks/:id', async (req, res) => {
     res.status(500).send(error);
   }
 });
+
+But above update doesnot work for any pre save hook we wrote, update is kind of saving, where instead of saving whole new data,
+you just save teh updated data, so but in the mode that we are working, update being directly working on dB, pre-save hook
+will not run work here, so we should not use direct update, instead we should retrieve and then save so that pre-save hook will 
+run.
+
+Generally what ever we wrote in the object, as second argument to the mongoose.model is the userschema.
+We pass it to schema constructor, then we define pre hook methods, in our project case a 'save' hook.
+
+An example would be:
+const userSchema = new mongoose.Schema({
+  name: {
+      type: String,
+      required: true,
+      trim: true
+  },
+  age: {
+      type: Number,
+      default: 0,
+      validate(value) {
+        if(value < 0) {
+          throw new Error('Age is not a negative number.');
+        }
+      }
+  },
+  email: {
+    type: String,
+    required: true,
+    trim: true,
+    lowercase: true,
+    validate(value) {
+      if(!validator.isEmail(value)) {
+        throw new Error('Email is not valid!');
+      }
+    }
+  },
+  password: {
+    type: String,
+    required: true,
+    trim: true,
+    minlength: 7,
+    validate(value) {
+      if(value === "password") {
+        throw new Error('Password is not valud');
+      }
+    }
+  }
+});
+
+userSchema.pre('save', async function(next) {
+  const user = this;
+});
+
+
+const User = mongoose.model('User', userSchema);
+
 
