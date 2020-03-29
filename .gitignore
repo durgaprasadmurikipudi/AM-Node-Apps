@@ -1,7 +1,8 @@
 notes-app/node_modules
 playground/
 notes-app/notes.json
-weather-app/app-config
 weather-app/node_modules
 web-server/node_modules
+weather-app/app-config
+task-manager/node_modules
 

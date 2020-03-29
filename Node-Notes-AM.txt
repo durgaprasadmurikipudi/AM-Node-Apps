@@ -301,5 +301,184 @@ The thing about path matching in express is first that we configured public fold
 then it will search in /public/what/index.html, since it will not be found, it will search for othar paths,
 where obviously it will not find match, and hence only wildcard * will get matched.
 Also you can set up wildcards like this 'help/*' and render a specific template for 404's occuring in that route.
+ 
+Installing mongo: get the tgz file, extract it, run the mongod executable.
+You should always have a data folder in that extracted server folder or you can mention seperate folder where you can store all this mongodb data
+by mentioning --dbpath="path_to_store" while running the executable.
 
+Now you can install the popular mongod driver from obviously npm to connect to mongodb from nodejs.
+
+// REturns a object when you load it.
+const mongodb = require('mongodb');
+
+const { mongoClient, objectID} = mongodb;
+
+// URL is generally localhost, mention the URL as 127.0.0.1 rather than for 'localhost' for some unknow performance gains.
+const connectionURL = 'mongodb://127.0.0.1:27017';
+// When you actually request a particular db to connect to, it is actually created if it already does not exist or a reference is
+// returned of it, in the case it already exists.
+const databaseName = 'task-manager';
+
+// Syntax to connect, to mongodb, you have to now explicitly pass that options that connection is a URL, you get a callback to 
+// let you know of the result, every callback follows the nodejs convention, the first param is error and the second param is
+// data object.
+mongoClient.connect(connectionURL, {useNewUrlParser: true}, (error, client) => {
+  if(error) {
+    console.log('Error occured', error);
+    return;
+  }
+
+  console.log('Successfully connected!');
+  // with the client reference you got you can connect to any databse you want.
+  const databaseRef = client.db(databaseName);
+  
+  // With the database reference you got, you can actually connect to any collection you want.
+  // and do insertOne , insertMany. You can directly pass  JS objects and only JS objects to store.
+  // And for any operation where find, or insert or delete or update you get a call back to let you know of the status of operation.
+  // More over, in the result object you get in the callback, you can actually get the original record that got inserted
+  // as well as extra attribute id, that exclusively refers to that record.
+  databaseRef.collection('users').insertOne({ userName: 'mdp', password: 'Racharaja24!'}, (error, result) => {
+    if(error) {
+      console.log('oh oh, error occured!');
+      return;
+    }
+
+    console.log('Admin record inserted successfully!');
+  });
+  
+  // If you want to query with id, you have to pass that strigng to objectid, that is becuase is stored in binary format
+  // and the objectID constructor gives the format that mongod uses when you pass the string and you search.
+  databaseRef.collection('users).findOne({ _id: ObjectID("sadjfslkjgflgrd")}, (error, user) => console.log(user));
+
+  // Unlike findOne, find returns a curson in callback, and you can perfrom operations like count and to array, 
+  // and for that operation again you will get a callback.
+});
+
+Also There used to be a update, but now the modern convention is to use updateOne and updateMany, 
+Now, tis not as straight forwards as insertOne/Many. The syntax is 
+db.collectionName.updateOne({ queryparams as object keys and values}, {
+  $set: {
+    list out all the attributes that you want to update,
+    Not only the set operator, there are alos multiple operators, like inc, etc.
+    So this is the basic difference. For insert, you just pass a object like what you want to update.
+    But for update, you use the operators.
+  }
+})
+
+Well there is a lot of set up for everything ain't it? Ofcourse there will be some other solution, if there is a manual setup,
+and yep, mongoose exists for this setup.
+
+LEts take a dive with the help of a code snippet.
+
+//REquiring library
+const mongoose = require('mongoose')
+
+//Conencting to mongodb and also desired databse in a single shot
+mongoose.connect('mongodb://127.0.0.1:27017/task-manager-api', {
+    useNewUrlParser: true, // Mention the options compulsory and also that we need to create indexes.
+    useCreateIndex: true
+});
+
+// So mongoose not only abstracts away a lot of saving up, but also provides lot of api around dealing with db transactions.
+// For example it allows us to declare a  schema and also allows hook methods to write conditions around it.
+// Here is a example where I have defined a modle and got a reference to it. Here in this model, I basically just declared the 
+// attributes present in it and the 'type' of those.
+const User = mongoose.model('User', {
+    name: {
+        type: String
+    },
+    age: {
+        type: Number
+    }
+})
+
+//Now whenever you want to create a record based on it, jsut supply the data and a object ability to save a record of the same 
+// in mongoose comes right out of that model. Syntax like below to do so,
+const me = new User({
+    name: 'Andrew',
+    age: 'Mike'
+})
+
+// See, also I can use promises.
+me.save().then(() => {
+    console.log(me)
+}).catch((error) => {
+    console.log('Error!', error)
+});
+
+go to httpstatuses.com to know more about http status codes.
+
+How do you do tasks with mongoose library.
+
+// This file just connects with mongodb, as same object is shared across multiple imports this connection is saved.
+require('./db/mongoose');
+// Requiring all the models.
+const User = require('./db/models/user');
+const Task = require('./db/models/task');
+
+const app = express();
+const port = process.env.PORT || 3000;
+
+// Apparently this also parses the json present in the request body.
+app.use(express.json());
+
+// Now what? how do you deal with a REST action ?
+app.post('/users', (req, res) => {  
+  const user = new User(req.body);
+  // With the access to model, you can save a new user
+  user.save().then((result) => res.status(201).send(`User created successfully!${result}`)).catch( error => res.status(400).send(error));  
+});
+
+app.post('/tasks', (req, res) => {
+  const task = new Task(req.body);
+  // Or save a task
+  task.save().then(() => res.status(201).send(task)).catch( error => res.status(400).send(error));
+});
+
+app.get('/users', (req, res) => {
+  // Find them
+  User.find({}).then(users => res.send(users)).catch(error => res.status(500).send());
+});
+
+app.get('/users/:id', (req, res) => {
+  console.log(req.params.id)
+  // Find them sepcifically
+  User.findById(req.params.id).then(user => {
+    if(!user) {
+      return res.status(404).send();
+    }
+
+    return res.send(user);
+  }).catch(error => {
+    return res.status(500).send(error);
+  });
+});
+
+Promise chaining: In then call of any promise if you return a promise, you can chain the then call again.
+
+
+You can also do with async and await.
+app.patch('/tasks/:id', async (req, res) => {
+  const updates = Object.keys(req.body);
+  const allowedUpdates = ['description', 'completed'];
+  const isAllowedOperation = updates.every(update => allowedUpdates.includes(update));
+
+  if(!isAllowedOperation) {
+    return res.status(400).send('Invalid request!');
+  }
+
+  try {
+    // see see this, seeee this!!!
+    const task = await Task.findByIdAndUpdate(req.params.id, req.body, { new: true, runValidators: true });
+
+    if(!task) {
+      task.status(404).send();
+    }
+
+    res.send(task);
+  }
+  catch(error) {
+    res.status(500).send(error);
+  }
+});
 
