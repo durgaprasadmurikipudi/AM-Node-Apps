@@ -2,9 +2,17 @@ const express = require('express');
 const User = require('../db/models/user');
 const userRouter = new express.Router();
 
-userRouter.post('/users', (req, res) => {  
-  const user = new User(req.body);
-  user.save().then((result) => res.status(201).send(`User created successfully!${result}`)).catch( error => res.status(400).send(error));  
+userRouter.post('/users', async (req, res) => {  
+  try { 
+    const user = new User(req.body);
+    await user.save();
+    const token = await user.generateAuthToken();
+    res.status(201).send({ user, token });
+  }
+  catch(e) {
+    console.log(e);
+    res.status(400).send(e); 
+  }
 });
 
 userRouter.get('/users', (req, res) => {
@@ -63,6 +71,19 @@ userRouter.delete('/users/:id', async (req, res) => {
   catch(error) {
     res.send(error);
   }
+});
+
+userRouter.post('/users/login', async (req, res) => {
+  try {
+    const user = await User.findByCredential(req.body.email, req.body.password);
+    const token = await user.generateAuthToken();
+    res.send({user, token});
+  }
+  catch(e) {
+    console.log(e);
+    res.status(400).send();
+  }
+  
 });
 
 module.exports = userRouter;
