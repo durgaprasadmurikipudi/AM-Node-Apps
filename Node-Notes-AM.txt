@@ -534,9 +534,203 @@ const userSchema = new mongoose.Schema({
 
 userSchema.pre('save', async function(next) {
   const user = this;
+  // You should not declare a arrow function here, the functioon that we pass as callback is run on the context of created/searched
+  // record, if you use arrpw function you cannot get bind this to that user record context and hence cannot modiy in the 
+  // pre save hook. There is also a isModified function, that verfies if a particular field value is changed.
+  if(user.isModified('password')) {
+    // Here we are using the pre save hook, for the purpose of storing the hashed password.
+    user.password = await bcryptjs.hash(user.password, 8);
+  }
+
+  next();
 });
 
-
 const User = mongoose.model('User', userSchema);
+
+not only hook methods, but also generic methods that can operate on whole collection level and that can act on only that particular
+document level can be added/created.
+
+exmaple:
+Lets analize the below method:
+We are saving a user by routing to the URL '/users' via POST
+userRouter.post('/users', async (req, res) => {  
+  try { 
+
+    const user = new User(req.body);
+    await user.save();
+    // You will want to send the token, once the user got successfully saved. But how will you do it, may be call a hash 
+    // on currently stored credentials ? // May be if you had a method on user object itself that can actually generate token
+    // Ofcourse we have to write it, its not a library method. So whats the benifit of writing this way,
+    // you get to access all the attributes of the user, the current record. Whether its a hasihing or anything that requires
+    // context of user record, mongoose allows you to write it. The syntax is down this function below.
+    const token = await user.generateAuthToken();
+    res.status(201).send({ user, token });
+  }
+  catch(e) {
+    console.log(e);
+    res.status(400).send(e); 
+  }
+});
+
+Whatever the methods that needs access to a specific document context, you actually attach the method to <schema>.methods.
+Here I am assigning generateAuthToken method to the userShema.methods, and when you invke on any user document, it will 
+have access to that record. Nice isn't it ?
+userSchema.methods.generateAuthToken = async function() {
+  const user = this;
+  const token = jwt.sign({ _id: user._id.toString()}, 'Racharaja24!');
+  user.tokens = user.tokens.concat({token});
+
+  await user.save();
+  return token;
+}
+
+What if you want to have access to whole user collection, do you think such a need arises ?
+lets take a look at the following scenario.
+
+Lets say you wanna login, then you post your credentials to the url '/users/login'. Obvious!
+userRouter.post('/users/login', async (req, res) => {
+  try {
+    // You wanna know if a user is presnet with the following credentials . Now don't you think you need access to the whole 
+    // collection ?
+    const user = await User.findByCredential(req.body.email, req.body.password);
+    const token = await user.generateAuthToken();
+    res.send({user, token});
+  }
+  catch(e) {
+    console.log(e);
+    res.status(400).send();
+  }  
+});
+
+// Well in that case you got to write your method and attach it to the userSchema.statics.
+// In the below method, you wrote it in the module where userSchema was declared, hence this method by closure access
+// has access to User model created.
+
+userSchema.statics.findByCredential = async (email, password) => {
+  // And with lots of exuberance you find if any suer is present with that model's won methods to query.,
+  const user = await User.findOne({ email });
+
+  // If no user, send an error, no remorse!
+  if(!user) {
+    throw new Error('Unable to login');
+  }
+
+  // IF a user is present, compare the password with existing password
+  const isMatch = await bcryptjs.compare(password, user.password);
+
+  // No worry, may be a type, either way, send a error.
+  if(!isMatch) {
+    throw new Error('Unable to login');
+  }
+
+  return user;
+}
+
+
+One more thing, when you send a authorization header, you always send Authorization: 'Bearer <token_code>'
+Thats w3c rule. Got it?
+
+See, basically writing a middleware is easy in express. You just have to write a function that takes 3 params.
+It can also be async function.
+async (req, res, next) => {}. If you call next at the end of you exection of function, then the next middlewares run,
+else they wont, if you dont send the response in this middleware, and dont call next, the request that was sent by client,
+gets never served up!
+How to register a middleware function ?
+app.use(<your middlware func>)
+
+Never ever, I repeat, never ever forget keeping the word await before a promise or any api request or any db query call.
+It will take you forever to recognize the error.
+
+// Lets learn a bit, table product in document based model.
+const Task = mongoose.model('Task', {
+  description: {
+    type: String,
+    required: true,
+    trim: true,    
+  },
+  completed: {
+    type: Boolean,
+    default: false
+  },
+  // Mongoose lets you refer to other collection, by providing the following syntax.
+  owner: {
+    type: mongoose.Schema.Types.ObjectId,
+    required: true,
+    // Here whatever you mention in ref variable, you will be able to use, product with this field and id in other collection.
+    // Unless you are an advanced user, you generally store id in a ref field.
+    ref: 'User'
+  }
+});
+
+// Well you can also create virtual fields.
+// In Mongoose, a virtual is a property that is not stored in MongoDB. 
+// Virtuals are typically used for computed properties on documents.
+// Below you can also set justOne: true as an attribute to load the first document that matches the criteria
+// Else it will be replaced by array of documetns which is the result of the join of localfield and foreignfield.
+userSchema.virtual('tasks', {
+  ref: 'Task',
+  localField: '_id',
+  foreignField: 'owner'
+});
+
+You can also override instance of the model's toJSON method. That way when you send the isntance of model like user,
+res, its toJSON method will be called and you will send on those fields which you wish to send more like a public profile.
+
+Since you assign that overrding to the schema.methods property, you will also get instance of the record on which this
+method is currently being invoked upon.
+userSchema.methods.toJSON = function() {
+  const user = this;
+  const userObject = user.toObject(); // The object form of the model instance where only the data that this model is saving are
+                                      // present as key value paris.
+  
+  delete userObject.password;
+  delete userObject.tokens;
+  console.log('Logged userobject', userObject)
+  return userObject;
+}
+
+Another example of hook methods, cascade delete.
+Always remember for the schema methods, whether operated on document level or collection level or as a hook method,
+normal functions need to be used to bind the this, not arrow functions.
+userSchema.pre('remove', async function(next) {
+  const user = this;
+  await Task.deleteMany({ owner: user._id}); // Delete all the tasks created by the user when user is removed.
+  next(); // call the next always to pass the batton for the next middleware.
+});
+
+A custom middleware:
+it authenticates the user by decoding the jsown web token present in it, sees if the user and password are a valid combination
+then sets the request.userBody proeprty to the fetched user so that it can be used in subsequent route handlers.
+const jwt = require('jsonwebtoken');
+const User = require('../db/models/user');
+
+const auth = async (req, res, next) => {
+  // Bearer is stripped from the authorization header.
+  const token = req.header('Authorization').replace('Bearer ', '');
+  const decoded = jwt.verify(token, 'Racharaja24!');
+  const user = await User.findOne({ _id: decoded._id, 'tokens.token': token });
+
+  if(!user) {
+    res.status(500).send('User not found!')
+    throw new Error('User not found!');
+  }
+
+  req.userBody = user;
+  req.token = token;
+  console.log(user);
+  next(); // Always call next when it is present. If you want next route handlers to be executed.
+};
+
+// An example as how we are populating the ref fields.
+taskRouter.get('/tasks', auth, async (req, res) => {
+ try{ 
+   //return res.send(await Task.find({ owner: req.userBody._id }));
+   //console.log(await Task.find({ owner: req.userBody._id }))
+   await req.userBody.populate('tasks').execPopulate();
+   res.send(req.userBody.tasks);
+}
+catch(e) {  
+  res.status(500).send(e)}
+});
 
 

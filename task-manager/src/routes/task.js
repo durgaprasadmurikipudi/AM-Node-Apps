@@ -1,30 +1,44 @@
 const express = require('express');
 const Task = require('../db/models/task');
 const taskRouter = new express.Router();
+const auth = require('../middleware/auth');
 
-taskRouter.post('/tasks', (req, res) => {  
-  const task = new Task(req.body);
-  task.save().then((result) => res.status(201).send(`Task created successfully!${result}`)).catch( error => res.status(400).send(error));  
+taskRouter.post('/tasks', auth, (req, res) => {  
+  try {
+    const task = new Task({ ...req.body, owner: req.userBody._id });
+    task.save().then((result) => res.status(201).send(`Task created successfully!${result}`)).catch( error => res.status(400).send(error));  
+  }
+  catch(e) {  
+    res.status(500).send(e)
+  }
 });
 
-taskRouter.get('/tasks', (req, res) => {
-  Task.find({}).then(tasks => res.send(tasks)).catch(error => res.status(500).send());
+taskRouter.get('/tasks', auth, async (req, res) => {
+ try{ 
+   //return res.send(await Task.find({ owner: req.userBody._id }));
+   //console.log(await Task.find({ owner: req.userBody._id }))
+   await req.userBody.populate('tasks').execPopulate();
+   res.send(req.userBody.tasks);
+}
+catch(e) {  
+  res.status(500).send(e)}
 });
 
-taskRouter.get('/tasks/:id', (req, res) => {
+taskRouter.get('/tasks/:id', auth, async (req, res) => {
+  try{
   console.log(req.params.id)
-  Task.findById(req.params.id).then(task => {
-    if(!task) {
-      return res.status(404).send();
-    }
-
-    return res.send(task);
-  }).catch(error => {
-    return res.status(500).send(error);
-  });
+  const task = await Task.findOne({ _id: req.params.id, owner: req.userBody._id });
+  if(!task) {
+    return res.status(400).send()
+  }
+  res.send(task);
+  }
+  catch(e) {  
+    console.log(e)
+    res.status(500).send(e)}
 });
 
-taskRouter.patch('/tasks/:id', async (req, res) => {
+taskRouter.patch('/tasks/:id', auth, async (req, res) => {
   const updates = Object.keys(req.body);
   const allowedUpdates = ['name', 'age', 'password', 'email'];
   const isAllowedOperation = updates.every(update => allowedUpdates.includes(update));
@@ -34,10 +48,10 @@ taskRouter.patch('/tasks/:id', async (req, res) => {
   }
 
   try {
-    const task = await Task.findById(req.params.id);
+    const task = await Task.findOne( { _id: req.params.id, owner: req.userBody._id });
 
     if(!task) {
-      res.status(404).send();
+      res.status(404).send('User/Task not found!');
     }
 
     updates.forEach( updateKey => task[updateKey] = req.body[updateKey]);
@@ -50,9 +64,9 @@ taskRouter.patch('/tasks/:id', async (req, res) => {
   }
 });
 
-taskRouter.delete('/tasks/:id', async (req, res) => {
+taskRouter.delete('/tasks/:id', auth,  async (req, res) => {
   try {
-    const task = await Task.findByIdAndDelete(req.params.id);
+    const task = await Task.findByIdAndDelete( { _id: req.params.id, owner: req.authBody._id });
   
     if(!task) {
       return res.status(404).send();
