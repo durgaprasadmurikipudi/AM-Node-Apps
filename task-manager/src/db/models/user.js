@@ -78,7 +78,6 @@ userSchema.methods.getPublicProfile = function() {
   
   delete userObject.password;
   delete userObject.tokens;
-  console.log('Logged userobject', userObject)
   return userObject;
 }
 

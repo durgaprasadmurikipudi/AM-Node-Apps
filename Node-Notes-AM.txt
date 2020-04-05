@@ -830,6 +830,7 @@ userRouter.get('users/:id/avatar', async (req, res) => {
       throw new Error('User / avatar not found!')
     }
 
+    // You might wanna normalize all your images to a sntadardized format while storing itself, may be by using sharp npm module.
     res.set('Content-Type', 'image/jpg')
     res.send(user.avatar); // The image data will generally be in base64 format.
 
@@ -843,3 +844,91 @@ userRouter.get('users/:id/avatar', async (req, res) => {
 // To render it to an img, <img src="data:image/jpg;base64,<binary data stored in mongodb in base64 format>"
 Just paste the base64 data present in avatar field in user collection in mongo.
 
+Setting the environment:
+Install env-cmd package.
+
+In package modify the scripts as below:
+By putting the env-cmd and its config file before running node. We can set the variables for process.env in
+for node environment.
+    "dev": "fuser -k 3000/tcp;env-cmd -f ./config/dev.env nodemon src/index.js",
+    "test": "env-cmd -f ./config/test.env jest --watch"
+
+The config data files example:
+just key value pairs :
+PORT=3000
+MONGODB_CONNECT_URL=mongodb://127.0.0.1:27017/task-manager-api-test
+
+while coming to package.json, We can additionally also set --runInBand flag to make the tests run in series as in testcases
+we are clearing the database for every test, this can get conflicted when multiple tests run in parallel.
+The flag --runInBand lets the tests run in series.
+
+While we are discussing test cases, lets also see how we can test express and also, one more important point,
+if we create __mocks__ folder in tests and create any module whose name is equal to nodemodule, you are essentially mocking that
+module. Declare all the modules essential fucntions there and successfully test the full code.
+
+Example test file:
+Node modules declaration:
+const request = require('supertest');
+const app = require('../src/app');
+const User = require('../src/db/models/user');
+const jwt = require('jsonwebtoken');
+const mongoose = require('mongoose');
+
+// Test data
+const userOneId = new mongoose.Types.ObjectId();
+const userOne = {
+  _id: userOneId,
+  name: 'Racha',
+  email: 'Racharaja@racha.com',
+  password: 'Racharaja...',
+  tokens: [{
+    token: jwt.sign({ _id: userOneId }, 'Racharaja24!')
+  }]
+};
+
+// Clearing the database for clean execution of tests.
+beforeEach( async () => {
+  await User.deleteMany({});
+  // Saving a user whose details we know so that we can test with known test data.
+  await new User(userOne).save();
+});
+
+// Well super test is a module, where you got this request function, it is especially used to test network asynchronous requests.
+// Just pass in the express app created, for this index.js was remodified to have app created from express to be a default export.
+// Thus after passing this app in this request, you can test all the routes associated with that app.
+test('Creating a user successfully', async () => {
+  await request(app).post('/users').send({
+    name: 'mdp',
+    email: 'mdp@gmail.com',
+    password: 'haitscool'
+  }).expect(201); // by default expect tests status code.
+});
+
+// TEsting one more route.
+test('User logins successfully if there are credentials', async () => {
+  await request(app).post('/users/login').send({
+    email: userOne.email,
+    password: userOne.password
+  }).expect(200);
+});
+
+// setting the header fields example.
+test('should get profile for login user', async () => {
+  await request(app)    
+    .get('/users/me')
+    .set('Authorization', `Bearer ${userOne.tokens[0].token}`)
+    .send()
+    .expect(200);
+})
+
+// TEsting file upload, you have attach function to send form-data. Cool no?
+test('should upload avatar image ', async () => {
+  const response = await request(app)
+        .post('/users/me/avatar')
+        .set('Authorization', `Bearer ${userOne.tokens[0].token}`)
+        .attach('avatar', '__tests__/fixtures/profile-pic.jpg')
+        .expect(200);
+  console.log(response);
+})
+
+In heroku if you want to set keys, ou got to say heroku config:set KEY=value
