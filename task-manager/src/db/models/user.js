@@ -38,7 +38,7 @@ const userSchema = new mongoose.Schema({
     minlength: 7,
     validate(value) {
       if(value === "password") {
-        throw new Error('Password is not valud');
+        throw new Error('Password is not valid');
       }
     }
   },
@@ -49,7 +49,10 @@ const userSchema = new mongoose.Schema({
         type: String
       }
     }
-  ]
+  ],
+  avatar: {
+    type: Buffer
+  }
 }, {
   timestamps: true
 });

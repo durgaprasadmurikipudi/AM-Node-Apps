@@ -15,9 +15,29 @@ taskRouter.post('/tasks', auth, (req, res) => {
 
 taskRouter.get('/tasks', auth, async (req, res) => {
  try{ 
+   const match = {};
+   const sort = {}
+
+   if(req.query.completed) {
+     match.completed = req.query.completed === 'true' ? true: false;
+   }  
+
+if(req.query.sortBy) {
+  const parts = req.query.sortBy.split(':');
+  sort[parts[0]] = parts[1] === 'asc' ? 1 : -1;
+}
+
    //return res.send(await Task.find({ owner: req.userBody._id }));
    //console.log(await Task.find({ owner: req.userBody._id }))
-   await req.userBody.populate('tasks').execPopulate();
+   await req.userBody.populate({
+     path: 'tasks',
+     match,
+     options: {
+       limit: parseInt(match.query.limit || '10'),
+       skip: parseInt(match.query.skip || '0'),
+       sort
+     }
+   }).execPopulate();
    res.send(req.userBody.tasks);
 }
 catch(e) {  

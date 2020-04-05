@@ -733,4 +733,113 @@ catch(e) {
   res.status(500).send(e)}
 });
 
+You can also set criteria on this join as well as on what records to fetch:
+
+   //console.log(await Task.find({ owner: req.userBody._id }))
+   await req.userBody.populate({
+     path: 'tasks',
+     match,
+     options: {
+       limit: parseInt(match.query.limit || '10'),
+       skip: parseInt(match.query.skip || '0'),
+       sort
+     }
+   }).execPopulate();
+
+Well, well, lets revisti the models again, lets take an example of the task schema
+
+const taskSchema = new mongoose.Schema({
+  description: {
+    type: String,
+    required: true,
+    trim: true,    
+  },
+  completed: {
+    type: Boolean,
+    default: false
+  },
+  owner: {
+    type: mongoose.Schema.Types.ObjectId,
+    required: true,
+    ref: 'User'
+  }
+}, { // The important thing to observe here is if you pas in the optios object as second parameter to schema,
+     // and enable timestamps, then there are 2 other fields that are created  - automatically, created at and updated at. 
+     // You know what they mean.
+  timestamps: true
+});
+
+Wanna store files it will be like addin the below type to schema.
+
+  avatar: {
+    type: Buffer
+  }
+
+Now lets take a dig on how to handle file uplaods in node- express.
+We use multer's library released and maintained by express.
+
+First you declare the options in the multer's constructor?
+const upload = multer({
+  // If you are not storing in mongodb, you can actually save the file in local server by mention the destination folder
+  // name in dest attribute. Problem is, in cloud deployments like Heroku, the local folders is cleared, considering them as code
+  // so its better to store in mongodb. Hoping the data gets preserved in between deployments.
+  /* dest: 'avatar', */
+  // You know this, the units are in bytes. That's why you see that big number.
+  limits: {
+    fileSize: 1000000
+  },
+  // Wanna filter what files are allowed for upload, declare a function in es6 function declaration syntax which will be 
+  // called during every upload with params, req, file, cb or next which decides whether to route to next middleware or not.
+  fileFilter(req, file, cb) {
+    // File param contains some metadata about the file, go to the npm library for more details.
+    // Right now, here you can see we are using its name in the target file system to filter out the allowed file types that can be 
+    // allowed to update.
+    if(!file.originalname.match(/\.(jpg|jpeg|png)$/)) {
+      cb(new Error('File msut be a image'));
+    }
+
+    cb(undefined, true);
+  }
+});
+
+// Now after setting up all the necessary limits, it will return a upload function which you can pass it to parse the 
+// file data that was uploaded. AFter auth, you actually generate a middleware function with some more restrictions 
+// saying you will allow only single file ? and that, that file data will be coming under the attribute name upload.
+userRouter.post('/users/me/avatar', auth, upload.single('avatar'), async (req, res) => {
+  // Now if you dont mention the dest attribute in options of multer constructor, it will parse teh file data nad attach the data to req
+  // under req.file.buffer
+  req.userBody.avatar = req.file.buffer;
+  await req.userBody.save();
+  res.send();
+}, (error, req, res, next) => {
+  res.status(400).send({ errorMessage: error.message });
+});
+
+userRouter.delete('/users/me/avatar', auth, async (req, res) => {
+  req.userBody.avatar = undefined;
+  await req.userBody.save();
+  res.send();
+});
+
+// Want to create a url for the file data of image? look below.
+userRouter.get('users/:id/avatar', async (req, res) => {
+  try {
+    const user = await User.findById(req.params.id);
+
+    if(!user || !user.avatar) {
+      throw new Error('User / avatar not found!')
+    }
+
+    res.set('Content-Type', 'image/jpg')
+    res.send(user.avatar); // The image data will generally be in base64 format.
+
+    // In this case, just mention the image like <img src="localhost:3000/users/<id>/avatar" />
+  }
+  catch(e) {
+    res.status(404).send(e);
+  }
+});
+
+// To render it to an img, <img src="data:image/jpg;base64,<binary data stored in mongodb in base64 format>"
+Just paste the base64 data present in avatar field in user collection in mongo.
 

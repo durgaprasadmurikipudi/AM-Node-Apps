@@ -2,6 +2,7 @@ const express = require('express');
 const User = require('../db/models/user');
 const userRouter = new express.Router();
 const auth = require('../middleware/auth');
+const multer = require('multer');
 
 userRouter.post('/users', async (req, res) => {  
   try { 
@@ -78,5 +79,53 @@ userRouter.post('/users/logout', auth, async (req, res) => {
     res.status(500).send();
   }
 });
+
+const upload = multer({
+  /* dest: 'avatar', */
+  limits: {
+    fileSize: 1000000
+  },
+  fileFilter(req, file, cb) {
+    if(!file.originalname.match(/\.(jpg|jpeg|png)$/)) {
+      cb(new Error('File msut be a image'));
+    }
+
+    cb(undefined, true);
+  }
+});
+
+userRouter.post('/users/me/avatar', auth, upload.single('avatar'), async (req, res) => {
+  req.userBody.avatar = req.file.buffer;
+  await req.userBody.save();
+  res.send();
+}, (error, req, res, next) => {
+  res.status(400).send({ errorMessage: error.message });
+});
+
+userRouter.delete('/users/me/avatar', auth, async (req, res) => {
+  req.userBody.avatar = undefined;
+  await req.userBody.save();
+  res.send();
+});
+
+userRouter.get('users/:id/avatar', async (req, res) => {
+  try {
+    const user = await User.findById(req.params.id);
+
+    if(!user || !user.avatar) {
+      throw new Error('User / avatar not found!')
+    }
+
+    res.set('Content-Type', 'image/jpg')
+    res.send(user.avatar);
+
+    // In this case, just mention the image like <img src="localhost:3000/users/<id>/avatar" />
+  }
+  catch(e) {
+    res.status(404).send(e);
+  }
+})
+
+// To render it to an img, <img src="data:image/jpg;base64,<binary data stored in mongodb in base64 format>"
 
 module.exports = userRouter;
